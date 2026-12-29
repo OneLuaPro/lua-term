@@ -17,9 +17,36 @@
 static int
 lua_isatty(lua_State *L)
 {
-    FILE **fp = (FILE **) luaL_checkudata(L, 1, LUA_FILEHANDLE);
+    int fd;
+#if LUA_VERSION_NUM == 501
+    /* Lua 5.1 and LuaJIT: the FILE pointer of a closed file is NULL */
+    FILE *file = *(FILE **) luaL_checkudata(L, 1, LUA_FILEHANDLE);
+    int closed = (file == NULL);
+#else
+    /* Lua 5.2+: 'closef' of a closed file is NULL, the FILE pointer is stale */
+    luaL_Stream *stream = (luaL_Stream *) luaL_checkudata(L, 1, LUA_FILEHANDLE);
+    FILE *file = stream->f;
+    int closed = (stream->closef == NULL);
+#endif
 
-    lua_pushboolean(L, isatty(fileno(*fp)));
+    /* Without this check Windows ends the process: isatty(-1) is an invalid
+       parameter for the C runtime, which pcall cannot catch. */
+    if (closed) {
+        return luaL_error(L, "attempt to use a closed file");
+    }
+
+    fd = fileno(file);
+#if defined(_MSC_VER) && !defined(_DLL)
+    /* Static C runtime (/MT): this module has its own table of open files, only
+       the descriptors 0-2 are the same as in Lua. Looking up any other one gives
+       a wrong result, or ends the process beyond the end of the table. */
+    if (fd > 2) {
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+#endif
+
+    lua_pushboolean(L, isatty(fd));
     return 1;
 }
 

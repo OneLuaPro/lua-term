@@ -22,11 +22,14 @@ do -- set console to utf-8 and enable ANSI escape sequences on Windows
   local ok, sys = pcall(require, "system")
   if ok and sys.setconsoleflags and sys.windows then
     sys.setconsoleoutputcp(sys.CODEPAGE_UTF8)
-    if sys.isatty(io.stdout) then
-      sys.setconsoleflags(io.stdout, sys.getconsoleflags(io.stdout) + sys.COF_VIRTUAL_TERMINAL_PROCESSING)
-    end
-    if sys.isatty(io.stderr) then
-      sys.setconsoleflags(io.stderr, sys.getconsoleflags(io.stderr) + sys.COF_VIRTUAL_TERMINAL_PROCESSING)
+    for _, file in ipairs { io.stdout, io.stderr } do
+      -- isatty() is also true for the device NUL, which has no console flags.
+      -- getconsoleflags() returns nil then.
+      local flags = io.type(file) == 'file' and sys.isatty(file)
+                    and sys.getconsoleflags(file)
+      if flags then
+        sys.setconsoleflags(file, flags + sys.COF_VIRTUAL_TERMINAL_PROCESSING)
+      end
     end
   end
 end
@@ -39,17 +42,14 @@ local stdout  = io.stdout
 function term.maketermfunc(sequence_fmt)
   sequence_fmt = '\027[' .. sequence_fmt
 
-  local func
-
-  func = function(handle, ...)
-    if iotype(handle) ~= 'file' then
-      return func(stdout, handle, ...)
+  return function(handle, ...)
+    -- A closed file is a handle, too: write() raises the error for it.
+    if iotype(handle) then
+      return handle:write(sformat(sequence_fmt, ...))
     end
 
-    return handle:write(sformat(sequence_fmt, ...))
+    return stdout:write(sformat(sequence_fmt, handle, ...))
   end
-
-  return func
 end
 
 term.colors = require 'term.colors'

@@ -51,7 +51,7 @@ Clear from the current cursor position to the end of the current line.
 
 `term.isatty(file)`
 
-Returns `true` if `file` is a TTY; `false` otherwise.
+Returns `true` if `file` is a TTY; `false` otherwise. A closed file is an error.
 
 *NOTE*: This function has been deprecated in favor of luasystem's implementation
 (or luaposix if you don't need Windows support).
