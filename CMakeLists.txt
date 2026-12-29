@@ -47,8 +47,8 @@ if(NOT CMAKE_INSTALL_PREFIX)
 endif()
 
 # ------------------------------------------------------------------------------
-# Project defintion
-project(term LANGUAGES C)
+# Project defintion. The version number also appears in term._VERSION (core.c).
+project(term VERSION 0.8 LANGUAGES C)
 
 # ------------------------------------------------------------------------------
 # Other settings
@@ -112,5 +112,24 @@ install(TARGETS term RUNTIME DESTINATION ${INSTALL_TOP_CDIR}/term)
 install(DIRECTORY term DESTINATION ${INSTALL_TOP_LDIR})
 
 # ------------------------------------------------------------------------------
-# Install docs and samples
-install(FILES README.html DESTINATION ${INSTALL_DOCDIR})
+# Create lua-term.html from README.md and install it
+find_program(PANDOC_EXECUTABLE pandoc DOC "Path to pandoc executable")
+if(NOT PANDOC_EXECUTABLE)
+  message(FATAL_ERROR "Pandoc not found, it is needed to create lua-term.html.")
+endif()
+set(TERM_HTML "${CMAKE_CURRENT_BINARY_DIR}/lua-term.html")
+add_custom_command(
+  OUTPUT "${TERM_HTML}"
+  COMMAND ${PANDOC_EXECUTABLE} README.md -f gfm -t html5 -s
+  --shift-heading-level-by=-1 --toc --toc-depth=2
+  --metadata lang=en "--metadata=date:Version ${PROJECT_VERSION}"
+  --embed-resources --css doc/lua-term.css -o "${TERM_HTML}"
+  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/README.md"
+  "${CMAKE_CURRENT_SOURCE_DIR}/doc/lua-term.css"
+  "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt"
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  COMMENT "Converting README.md to lua-term.html"
+  VERBATIM
+)
+add_custom_target(term_doc ALL DEPENDS "${TERM_HTML}")
+install(FILES "${TERM_HTML}" DESTINATION ${INSTALL_DOCDIR})

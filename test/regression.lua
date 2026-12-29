@@ -88,6 +88,30 @@ local tests = {
     equal(term.colors.red 'x', '\27[31mx\27[0m', 'red')
     equal(term.colors.onblue .. 'x', '\27[44mx', 'onblue')
   end},
+
+  {'README.md describes everything', '', function()
+    local term = require 'term'
+    local folder = arg[0]:match '^(.*[/\\])' or ''
+    local file = assert(io.open(folder .. '../README.md'))
+    local manual = file:read('*a')
+    file:close()
+    local function check(text)
+      assert(manual:find(text, 1, true), text .. ' is missing')
+    end
+    for name, value in pairs(term) do
+      if type(value) == 'function' then
+        check('\n### term.' .. name .. '(')
+      end
+    end
+    for name in pairs(term.cursor) do
+      check(name == 'goto' and '`term.cursor["goto"]`'
+              or '\n### term.cursor.' .. name .. '(')
+    end
+    for name in pairs(term.colors) do
+      check('`' .. name .. '`')
+    end
+    check('`' .. term._VERSION .. '`')
+  end},
 }
 
 -- Process of a single test
